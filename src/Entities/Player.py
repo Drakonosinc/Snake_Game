@@ -36,6 +36,13 @@ class Player:
             self.body[0].y = head_pos[1]
 
         tail_ref = self.body[-1] if self.body else self.rect_head
+        if self.trail.points:
+            prev_x, prev_y = self.trail.points[-1]
+            if (
+                abs(tail_ref.centerx - prev_x) > self.move_speed * 6
+                or abs(tail_ref.centery - prev_y) > self.move_speed * 6
+            ):
+                self.trail.clear()
         self.trail.push(tail_ref.centerx, tail_ref.centery)
 
     def add_segment(self):

@@ -18,6 +18,33 @@ class BaseMenu:
                     secondary_color=(34, 197, 94),
                 )
 
+    def get_event_elements(self) -> list:
+        elements = []
+        for attr in ("buttons", "buttons_keys", "config_buttons"):
+            group = getattr(self, attr, None)
+            if isinstance(group, dict):
+                elements.extend(group.values())
+        return elements
+
+    def mark_managed_elements(self) -> None:
+        for el in self.get_event_elements():
+            if hasattr(el, "_managed_by_events"):
+                el._managed_by_events = True
+
+    def reset_interaction_states(self) -> None:
+        for el in self.get_event_elements():
+            if hasattr(el, "states") and isinstance(el.states, dict):
+                el.states["active"] = False
+                el.states["is_hovered"] = False
+            if hasattr(el, "dragging"):
+                el.dragging = False
+
+    def handle_event(self, event) -> bool:
+        for el in self.get_event_elements():
+            if hasattr(el, "events") and el.events(event):
+                return True
+        return False
+
     def draw_retro_backdrop(self, show_grid: bool = True, show_particles: bool = True) -> None:
         if self.interface and hasattr(self.interface, "_retro_backdrop"):
             self.interface._retro_backdrop.draw_background(
@@ -121,6 +148,10 @@ class BaseMenu:
         if fade_in:=config.get("fade_in",True):self.fade_transition(False,config.get("color",(0,0,0)),config.get("limit",255))
         if fade_out:=config.get("fade_out",False):self.fade_transition(True,config.get("color2",(0,0,0)),0)
         target_main = config.get("main", None)
+        if hasattr(self.interface, "get_active_menu"):
+            prev_menu = self.interface.get_active_menu()
+            if prev_menu is not None:
+                prev_menu.reset_interaction_states()
         if target_main == 4 and self.interface.main in (0, 3):
             self.interface.previous_menu = self.interface.main
         self.interface.main = target_main

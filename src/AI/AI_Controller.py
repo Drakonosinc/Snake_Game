@@ -1,11 +1,14 @@
 import torch
 import numpy as np
+from pyforgeai import wrap_model
 
 
 class AIHandler:
     def __init__(self, game):
         self.game = game
         self.direction_to_int = {"UP": 0, "DOWN": 1, "LEFT": 2, "RIGHT": 3}
+        self._cached_model = None
+        self._cached_adapter = None
 
     def get_state(self):
         direction_value = self.direction_to_int.get(self.game.player.direction, 0)
@@ -31,6 +34,15 @@ class AIHandler:
     def _infer(self, model, state: np.ndarray) -> np.ndarray:
         if hasattr(model, "predict"):
             out = model.predict(state)
+            return np.asarray(out, dtype=np.float32).reshape(-1)
+        if self._cached_model is not model:
+            try:
+                self._cached_adapter = wrap_model(model)
+            except TypeError:
+                self._cached_adapter = None
+            self._cached_model = model
+        if self._cached_adapter is not None:
+            out = self._cached_adapter.predict(state)
             return np.asarray(out, dtype=np.float32).reshape(-1)
         with torch.no_grad():
             tensor_in = torch.tensor(state, dtype=torch.float32)

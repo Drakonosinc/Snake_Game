@@ -7,8 +7,8 @@ class interface(load_elements,BaseMenu):
         BaseMenu.__init__(self,self)
         self.main=0 #-1=game, 0=menu, 1=game over, 2=game menu, 3=pausa, 4=options, 5=visuals, 6=menu keys, 7=sound menu, 8=AI menu
         self.mode_game={"Training AI":False,"Player":True,"AI":False}
-        self.sound_type={"sound_menu":f"Sound Menu {"ON" if (x:=self.config.config_sounds["sound_menu"]) else "OFF"}","color_menu":self.SKYBLUE if x else self.RED,"value_menu":x,
-                        "sound_Game":f"Sound Game {"ON" if (j:=self.config.config_sounds["sound_game"]) else "OFF"}","color_game":self.SKYBLUE if j else self.RED,"value_game":j}
+        self.sound_type={"sound_menu":f"Sound Menu {'ON' if (x:=self.config.config_sounds['sound_menu']) else 'OFF'}","color_menu":self.SKYBLUE if x else self.RED,"value_menu":x,
+                        "sound_Game":f"Sound Game {'ON' if (j:=self.config.config_sounds['sound_game']) else 'OFF'}","color_game":self.SKYBLUE if j else self.RED,"value_game":j}
         self.initialize_menus()
     def initialize_menus(self):
         self.main_menu = MainMenu(self)
@@ -26,29 +26,38 @@ class interface(load_elements,BaseMenu):
     def check_sounds(self):
         self.sound_back_game.stop()
         self.sound_main.play(loops=-1) if self.sound_type["value_menu"] else None
+    def get_menu_routes(self) -> dict:
+        return {
+            0: self.main_menu,
+            1: self.game_over_menu,
+            2: self.game_mode_menu,
+            3: self.pause_menu,
+            4: self.options_menu,
+            5: self.visuals_menu,
+            6: self.keys_menu,
+            7: self.sounds_menu,
+            8: self.menu_AI,
+        }
+
+    def get_active_menu(self):
+        return self.get_menu_routes().get(self.main)
+
+    def handle_menu_event(self, event) -> bool:
+        menu = self.get_active_menu()
+        if menu is not None:
+            return menu.handle_event(event)
+        return False
+
     def draw_interfaces(self):
-        menu_routes = {
-            0: self.main_menu.render,
-            1: self.game_over_menu.render,
-            2: self.game_mode_menu.render,
-            3: self.pause_menu.render,
-            4: self.options_menu.render,
-            5: self.visuals_menu.render,
-            6: self.keys_menu.render,
-            7: self.sounds_menu.render,
-            8: self.menu_AI.render}
-        if self.main in menu_routes:menu_routes[self.main]()
+        menu = self.get_active_menu()
+        if menu is not None:
+            menu.render()
+
     def draw_buttons(self):
         self.button_factory_f2_5 = ElementsFactory({"screen": self.screen,"font": self.font2_5,"hover_color": self.GOLDEN,"sound_hover": self.sound_buttonletters,"sound_touch": self.sound_touchletters})
-        self.main_menu.setup_buttons()
-        self.game_over_menu.setup_buttons()
-        self.game_mode_menu.setup_buttons()
-        self.pause_menu.setup_buttons()
-        self.options_menu.setup_buttons()
-        self.visuals_menu.setup_buttons()
-        self.keys_menu.setup_buttons()
-        self.sounds_menu.setup_buttons()
-        self.menu_AI.setup_buttons()
+        for menu in self.get_menu_routes().values():
+            menu.setup_buttons()
+            menu.mark_managed_elements()
     def draw_live_network_background(self):
         if self.main != -1 or not (self.mode_game.get("Training AI") or self.mode_game.get("AI")):
             return

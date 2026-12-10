@@ -1,6 +1,7 @@
 import random
 import pygame
 from pygame.locals import K_p, K_r, K_1
+from pyforgeai import save_model
 from pyforgefx import ParticleEmitter, ScreenShake, ShockwaveManager, StarfieldParallax
 from Entities import *
 from AI.AI_Controller import *
@@ -46,9 +47,7 @@ class Snake_Game(interface):
             if self.mode_game["Training AI"]:
                 self.events(event)
             self.event_keydown(event)
-            if self.main == 6:
-                self.keys_menu.event_keys(event)
-            self.scroll.events(event)
+            self.handle_menu_event(event)
         self.pressed_keys = pygame.key.get_pressed()
         self.pressed_mouse = pygame.mouse.get_pressed()
         self.mouse_pos = pygame.mouse.get_pos()
@@ -71,7 +70,7 @@ class Snake_Game(interface):
                 self.reset()
                 self.change_mains({"main": -1})
             if self.mode_game["Training AI"] and event.key == K_1 and self.models is not None:
-                save_model(self.models, None, self.model_path)
+                save_model(self.models, self.model_path)
             if self.mode_game["Player"] and self.main == -1:
                 if (
                     event.key in {self.config.config_keys["key_up"], self.config.config_keys["key_up2"]}
@@ -115,6 +114,7 @@ class Snake_Game(interface):
         self.fruit.respawn_food(self.WIDTH, self.HEIGHT)
         self.particles.clear()
         self.shockwaves.clear()
+        self.screen_shake.clear()
         self.head_animator.play("idle", force_restart=True)
         self.reset_ai = 0
         pygame.time.set_timer(self.EVENT_RESET_AI, 0)
@@ -133,7 +133,7 @@ class Snake_Game(interface):
         ox, oy = self.screen_shake.update(dt)
 
         self.screen.blit(self.background_img, (ox, oy))
-        self.starfield.update_and_draw(self.screen, dt, drift_x=-0.4, drift_y=0.2)
+        self.starfield.update_and_draw(self.screen, dt, drift_x=-0.4, drift_y=0.2, offset=(ox, oy))
         self.draw_live_network_background()
 
         apple_frame = self.apple_animator.get_frame() or self.apple_img

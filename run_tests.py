@@ -1,7 +1,9 @@
 import importlib
 import os
 import sys
+import tempfile
 import unittest
+import warnings
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
 os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
@@ -13,7 +15,7 @@ if SRC_DIR not in sys.path:
 
 import pygame
 from Game.Snake_Game import Snake_Game
-from pyforgeai import build_model, wrap_model
+from pyforgeai import build_model, genetic_algorithm, load_model, save_model, wrap_model
 
 
 class TestSnakeGame(unittest.TestCase):
@@ -129,6 +131,95 @@ class TestSnakeGame(unittest.TestCase):
         self.assertIsNotNone(model.layer_activations)
         self.assertEqual([len(layer) for layer in model.layer_activations], [13, 128, 64, 4])
         self.game.draw()
+
+    def test_load_and_save_model_v2(self):
+        self.assertIsNotNone(self.game.model_training)
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            for backend in ("pytorch", "tensorflow"):
+                model = build_model(backend, 13, 4)
+                ckpt_path = os.path.join(tmp_dir, f"test_{backend}.pyforge")
+                saved = save_model(model, ckpt_path)
+                self.assertTrue(saved)
+                loaded = load_model(ckpt_path, backend=backend, input_size=13, output_size=4)
+                self.assertIsNotNone(loaded)
+
+    def test_genetic_and_qlearning_trainers_v2(self):
+        best_ga = genetic_algorithm(
+            target=lambda _m: 1.0,
+            input_size=13,
+            output_size=4,
+            generations=1,
+            population_size=2,
+            num_trials=1,
+            type_model="pytorch",
+            verbose=False,
+        )
+        self.assertIsNotNone(best_ga)
+
+        ql_mod = importlib.import_module("AI.Q-learning")
+        best_dqn = ql_mod.train_dqn(episodes=1, game=self.game, framework="pytorch", render=False)
+        self.assertIsNotNone(best_dqn)
+        self.assertIsNotNone(self.game.models)
+
+    def test_ai_handler_raw_pytorch_and_tensorflow_models(self):
+        for backend in ("Pytorch", "Tensorflow"):
+            raw_model = build_model(backend, 13, 4)
+            self.game.ai_handler.actions_AI(raw_model)
+            self.assertIsNotNone(raw_model.layer_activations)
+
+    def test_ui_event_pipeline_no_deprecation_warnings(self):
+        self.game.main = 0
+        self.game.draw_interfaces()
+        play_btn = self.game.main_menu.buttons["play"]
+        pos = play_btn.rect.center
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", DeprecationWarning)
+            self.game.handle_menu_event(pygame.event.Event(pygame.MOUSEBUTTONDOWN, {"button": 1, "pos": pos}))
+            self.game.draw_interfaces()
+            self.game.handle_menu_event(pygame.event.Event(pygame.MOUSEBUTTONUP, {"button": 1, "pos": pos}))
+            self.assertEqual(self.game.main, 2)
+
+            # ScrollBar on Menu_AI must not receive events while on MainMenu
+            self.game.main = 0
+            self.game.scroll.set_value(0.0, trigger_callback=False)
+            self.game.handle_menu_event(pygame.event.Event(pygame.MOUSEWHEEL, {"x": 0, "y": -2}))
+            self.assertEqual(self.game.scroll.get_value(), 0.0)
+
+        pyforgeui_deprecations = [
+            w for w in caught if issubclass(w.category, DeprecationWarning) and "pyforgeui" in str(w.filename)
+        ]
+        self.assertEqual(pyforgeui_deprecations, [])
+
+    def test_trail_clears_on_screen_wrap(self):
+        p = self.game.player
+        p.move()
+        p.move()
+        self.assertGreaterEqual(len(p.trail.points), 2)
+
+        # Simulate wraparound across the full screen width
+        p.rect_head.x = self.game.WIDTH - 5
+        for seg in p.body:
+            seg.x = self.game.WIDTH - 5
+        p.move()
+        self.assertEqual(len(p.trail.points), 1)
+
+    def test_key_rebind_non_printable_key(self):
+        orig_keys = dict(self.game.config.config_keys)
+        try:
+            self.game.main = 6
+            km = self.game.keys_menu
+            btn = km.buttons_keys["up1_button"]
+            km._change_keys("key_up", "Name_key1", btn)
+            handled = self.game.handle_menu_event(
+                pygame.event.Event(pygame.KEYDOWN, {"key": pygame.K_UP, "unicode": ""})
+            )
+            self.assertTrue(handled)
+            self.assertEqual(self.game.config.config_keys["Name_key1"], "UP")
+            self.assertEqual(btn.text, "UP")
+        finally:
+            self.game.config.config_keys = orig_keys
+            self.game.keys_menu.setup_buttons()
 
 
 if __name__ == "__main__":

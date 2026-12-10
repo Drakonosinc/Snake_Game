@@ -42,15 +42,14 @@ if __name__ == "__main__":
                         generations=game.config.config_AI["generation_value"],
                         population_size=game.config.config_AI["population_value"],
                         num_trials=game.config.config_AI["try_for_ai"],
-                        framework=framework,
+                        type_model=framework,
                         stop_fn=lambda: bool(getattr(game, "exit", False)) or game.main == 0,
                         on_generation_fn=lambda g: setattr(game, "generation", g),
                     )
                 if best_model is not None:
                     game.models = best_model
                     if game.config.config_AI["model_save"]:
-                        game.load_AI()
-                        save_model(best_model, None, game.model_path)
+                        save_model(best_model, game.model_path)
                         game.load_AI()
                 game.mode_game["Training AI"] = False
                 if not game.exit:

@@ -8,11 +8,21 @@ class AIMenu(BaseMenu):
         factory = self.interface.button_factory_f2_5
         self.buttons['back'] = factory.create_TextButton({"font": self.interface.font1,"text": "←","position": (35,self.HEIGHT-100),"command1":lambda:self.change_mains({"main":2})})
         self.buttons['continue'] = factory.create_TextButton({"font": self.interface.font1,"text": "→","position": (self.WIDTH-110,self.HEIGHT-100),"command1":lambda:self.type_game(True) if all(not mode for mode in self.interface.mode_game.values()) else None,"command2":lambda:(self.change_mains({"main":-1,"run":True,"command":None}),self.interface.sound_main.stop(),self.interface.sound_back_game.play(loops=-1)if self.interface.sound_type["value_game"] else None)})
-        self.buttons['scroll'] = factory.create_ScrollBar({"position": (self.WIDTH-30, 50, 20, self.HEIGHT-100),"thumb_height": 20})
+        self.buttons['scroll'] = factory.create_ScrollBar({"position": (self.WIDTH-30, 50, 20, self.HEIGHT-100),"thumb_height": 20,"scroll_area": (36, 20, self.WIDTH - 76, self.HEIGHT - 44)})
         self.interface.scroll = self.buttons['scroll']
         self._setup_training_ai_buttons()
         self._setup_training_ai_texts()
         self.buttons['scroll'].update_elements([*self.config_buttons.values()])
+
+    def get_event_elements(self) -> list:
+        elements = []
+        if "scroll" in self.buttons:
+            elements.append(self.buttons["scroll"])
+        for key, btn in self.buttons.items():
+            if key != "scroll":
+                elements.append(btn)
+        elements.extend(self.config_buttons.values())
+        return elements
     def _toggle_training(self):
         tt = self.config.config_AI["type_training"]
         is_gen = bool(tt.get("genetic", True))

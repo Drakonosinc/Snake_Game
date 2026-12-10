@@ -1,4 +1,5 @@
 import os
+import warnings
 import pygame
 from pygame.locals import *
 from pyforgeai import load_model, save_model
@@ -22,16 +23,20 @@ class load_elements:
     def load_AI(self):
         use_tf = bool(self.config.config_AI.get("type_model", {}).get("Tensorflow", False))
         framework = "tensorflow" if use_tf else "pytorch"
-        ext = ".npz" if use_tf else ".pth"
         ai_dir = os.path.join(self.config.base_dir, "AI")
         os.makedirs(ai_dir, exist_ok=True)
-        self.model_path = os.path.join(ai_dir, f"best_model{ext}")
-        fallback_pth = os.path.join(ai_dir, "best_model.pth")
-        target = self.model_path if os.path.exists(self.model_path) else fallback_pth
-        if os.path.exists(target):
+        self.model_path = os.path.join(ai_dir, "best_model.pyforge")
+        candidates = (
+            [self.model_path, os.path.join(ai_dir, "best_model.npz"), os.path.join(ai_dir, "best_model.pth")]
+            if use_tf
+            else [self.model_path, os.path.join(ai_dir, "best_model.pth"), os.path.join(ai_dir, "best_model.npz")]
+        )
+        target = next((p for p in candidates if os.path.exists(p)), None)
+        if target is not None:
             try:
-                self.model_training = load_model(target, 13, 4, framework=framework)
-            except Exception:
+                self.model_training = load_model(target, backend=framework, input_size=13, output_size=4)
+            except Exception as exc:
+                warnings.warn(f"Failed to load AI model '{target}': {exc}", RuntimeWarning, stacklevel=2)
                 self.model_training = None
         else:
             self.model_training = None

@@ -37,10 +37,6 @@ class VisualsMenu(BaseMenu):
         self.execute_buttons(*self.buttons.values())
         self.draw_post_overlay()
     def _items_visuals(self):
-        dt = getattr(self.interface, "time_delta", 1.0 / 60.0)
-        self.interface.head_animator.update(dt)
-        self.interface.body_animator.update(dt)
-        self.interface.apple_animator.update(dt)
         self.screen.blit(self.interface.head_animator.get_frame() or self.interface.head_snake, (116, self.HEIGHT / 2 - 104))
         self.screen.blit(self.interface.body_animator.get_frame() or self.interface.body_snake, (116, self.HEIGHT / 2 - 54))
         self.screen.blit(self.interface.apple_animator.get_frame() or self.interface.apple_img, (116, self.HEIGHT / 2 - 4))

@@ -1,3 +1,4 @@
+import pygame
 from .Base_Menu import BaseMenu
 from pygame.locals import KEYDOWN
 class KeysMenu(BaseMenu):
@@ -21,6 +22,13 @@ class KeysMenu(BaseMenu):
         self.buttons['save'] = factory.create_TextButton({"text": "Save config","position": (self.WIDTH/2,self.HEIGHT-85),"command1":self.config.save_config})
         self.buttons['default'] = factory.create_TextButton({"text": "Default config","position": (self.WIDTH/2-40,self.HEIGHT-50),"command1":lambda:(self.config.config(keys=True),self.change_mains({"main":6,"command":self.setup_buttons}))})
         self.keys_buttons={"key_up":self.buttons_keys["up1_button"],"key_up2":self.buttons_keys["up2_button"],"key_down":self.buttons_keys["down1_button"],"key_down2":self.buttons_keys["down2_button"],"key_left":self.buttons_keys["left1_button"],"key_left2":self.buttons_keys["left2_button"],"key_right":self.buttons_keys["right1_button"],"key_right2":self.buttons_keys["right2_button"]}
+        self.mark_managed_elements()
+
+    def handle_event(self, event) -> bool:
+        if self.key is not None and self.utils_keys.get(self.key) and event.type == KEYDOWN:
+            self.event_keys(event)
+            return True
+        return super().handle_event(event)
     def render(self):
         self.draw_retro_backdrop(show_grid=True, show_particles=True)
         self.draw_hud_frame(
@@ -57,6 +65,12 @@ class KeysMenu(BaseMenu):
     def event_keys(self,event):
         if self.key!=None and (self.utils_keys[self.key] and event.type==KEYDOWN):
             self.config.config_keys[self.key]=event.key
-            self.config.config_keys[self.key_name]=event.unicode.upper()
-            self.check_item(self.config.config_keys,self.config.config_keys[self.key_name],self.interface.WHITE,"text",**{self.key:self.button_key})
+            key_label = (
+                event.unicode.upper().strip()
+                if event.unicode and event.unicode.strip() and event.unicode.isprintable()
+                else pygame.key.name(event.key).upper()
+            )
+            self.config.config_keys[self.key_name] = key_label
+            if getattr(self, "button_key", None) is not None:
+                self.button_key.change_item({"text": key_label})
             self._change_keys(self.key,self.key_name)
